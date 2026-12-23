@@ -16,6 +16,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -59,7 +61,8 @@ class MeditationRuntimeController(
     private val screenStateReader: ScreenStateReader,
     private val bootIdentityReader: BootIdentityReader,
     private val scope: CoroutineScope,
-    private val checkpointIntervalMs: Long = DEFAULT_CHECKPOINT_INTERVAL_MS
+    private val checkpointIntervalMs: Long = DEFAULT_CHECKPOINT_INTERVAL_MS,
+    private val attentionDayIdProvider: () -> String? = { null }
 ) {
     private val _state = MutableStateFlow(MeditationRuntimeState())
     val state: StateFlow<MeditationRuntimeState> = _state.asStateFlow()
@@ -484,11 +487,18 @@ class MeditationRuntimeController(
         }
     }
 
-    /** Local (Pass 2) rhythmic day id. Routine supplies the real one later. */
+    /** Local fallback day id for standalone Meditation. */
     fun currentRhythmicDayId(): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(timeProvider.currentTimeMillis()))
 
-    private fun rhythmicDayId(): String = currentRhythmicDayId()
+    /** Prefer Routine's connected Attention Day id off the main thread when available. */
+    private suspend fun rhythmicDayId(): String = withContext(Dispatchers.IO) {
+        try {
+            attentionDayIdProvider()?.takeIf { it.isNotBlank() }
+        } catch (_: Throwable) {
+            null
+        }
+    } ?: currentRhythmicDayId()
 
     companion object {
         /** Standard requirement: 30 minutes = 1,800 qualified seconds. */

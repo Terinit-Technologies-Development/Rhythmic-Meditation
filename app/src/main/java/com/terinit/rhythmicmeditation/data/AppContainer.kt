@@ -116,6 +116,14 @@ class AppContainer(context: Context) {
         )
 
     /**
+     * Read-only cross-app projections for Insights and canonical Attention Day
+     * identity. Fail-open: unavailable or untrusted projections never affect
+     * policy or block meditation.
+     */
+    val attentionInsightClient: AttentionInsightClient =
+        ContentResolverAttentionInsightClient(context.applicationContext.contentResolver)
+
+    /**
      * The meditation engine. Owns qualified-time accounting, conservative
      * recovery, and translation of device/lifecycle events.
      */
@@ -126,7 +134,13 @@ class AppContainer(context: Context) {
         timeProvider = timeProvider,
         screenStateReader = screenStateReader,
         bootIdentityReader = bootIdentityReader,
-        scope = applicationScope
+        scope = applicationScope,
+        attentionDayIdProvider = {
+            (attentionInsightClient.currentAttentionDayResult()
+                as? com.terinit.rhythmicmeditation.integration.contract.AttentionInsightQueryResult.Connected)
+                ?.projection
+                ?.attentionDayId
+        }
     )
 
     /**
@@ -147,16 +161,9 @@ class AppContainer(context: Context) {
         runtimeController = runtimeController,
         routineEveningSignal = routineEveningSignal,
         timeProvider = timeProvider,
-        scope = applicationScope
+        scope = applicationScope,
+        attentionInsightClient = attentionInsightClient
     )
-
-    /**
-     * Read-only cross-app projections for Insights. Fail-open: unavailable or
-     * untrusted projections render as "not connected" and never affect policy
-     * or block meditation.
-     */
-    val attentionInsightClient: AttentionInsightClient =
-        ContentResolverAttentionInsightClient(context.applicationContext.contentResolver)
 
     val readingInsightClient: ReadingInsightClient =
         ContentResolverReadingInsightClient(context.applicationContext.contentResolver)

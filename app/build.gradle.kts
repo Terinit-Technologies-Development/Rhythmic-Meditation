@@ -15,8 +15,8 @@ android {
         applicationId = "com.terinit.rhythmicmeditation"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.0.2"
+        versionCode = 6
+        versionName = "1.0.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -27,8 +27,12 @@ android {
     // the machine's normal Android debug key. The keystore stays outside Git.
     val sharedDebugKeystore = providers.gradleProperty("rhythmicSharedDebugKeystore").orNull
     if (sharedDebugKeystore != null) {
+        val keystoreFile = file(sharedDebugKeystore)
+        require(keystoreFile.exists()) {
+            "rhythmicSharedDebugKeystore does not exist: ${keystoreFile.absolutePath}"
+        }
         signingConfigs.create("sharedQaDebug") {
-            storeFile = file(sharedDebugKeystore)
+            storeFile = keystoreFile
             storePassword = providers.gradleProperty("rhythmicSharedDebugStorePassword")
                 .orElse("android").get()
             keyAlias = providers.gradleProperty("rhythmicSharedDebugKeyAlias")
@@ -63,6 +67,11 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    ksp {
+        arg("room.schemaLocation", "$projectDir/schemas")
     }
 
     packaging {
