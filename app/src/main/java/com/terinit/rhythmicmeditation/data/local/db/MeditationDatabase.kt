@@ -30,7 +30,7 @@ import com.terinit.rhythmicmeditation.data.local.entity.SessionTimeCheckpointEnt
         EveningMeditationEntity::class
     ],
     version = 3,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class MeditationDatabase : RoomDatabase() {
 

@@ -9,6 +9,8 @@ import com.terinit.rhythmicmeditation.domain.model.MeditationSession
 import com.terinit.rhythmicmeditation.domain.model.MeditationSessionKind
 import com.terinit.rhythmicmeditation.domain.model.MeditationSessionStatus
 import com.terinit.rhythmicmeditation.domain.timing.TimeProvider
+import com.terinit.rhythmicmeditation.integration.contract.AttentionInsightClient
+import com.terinit.rhythmicmeditation.integration.contract.AttentionInsightQueryResult
 import com.terinit.rhythmicmeditation.integration.contract.RoutineEveningSignal
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -41,7 +43,8 @@ class EveningMeditationController(
     private val runtimeController: MeditationRuntimeController,
     private val routineEveningSignal: RoutineEveningSignal,
     private val timeProvider: TimeProvider,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val attentionInsightClient: AttentionInsightClient? = null
 ) {
 
     init {
@@ -62,13 +65,21 @@ class EveningMeditationController(
         eveningRepository.observeRecord(attentionDayId)
 
     /**
-     * The Attention Day the evening record is keyed by: Routine's day id when
-     * a signal is available, otherwise the local date key (the same local-day
-     * convention as MorningSessionPolicy until pairing supplies real day ids).
+     * The Attention Day the evening record is keyed by: Routine's active
+     * evening signal if present, else Routine's connected Attention Day ID,
+     * else local date key for standalone Meditation.
      */
-    fun currentAttentionDayId(): String =
+    fun currentAttentionDayId(): String {
         routineEveningSignal.currentEveningSignal()?.attentionDayId
-            ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(timeProvider.currentTimeMillis()))
+            ?.takeIf { it.isNotBlank() }
+            ?.let { return it }
+        val connected = attentionInsightClient?.currentAttentionDayResult()
+            as? AttentionInsightQueryResult.Connected
+        connected?.projection?.attentionDayId
+            ?.takeIf { it.isNotBlank() }
+            ?.let { return it }
+        return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(timeProvider.currentTimeMillis()))
+    }
 
     // ------------------------------------------------------------------
     // Routine signal surface (narrow)
